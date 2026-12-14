@@ -22,7 +22,7 @@ defmodule GrowthBook.IntegrationTest do
 
     def get("https://cdn.growthbook.io/api/features/client-key") do
       body = Agent.get(__MODULE__, fn state -> Jason.encode!(state) end)
-      {:ok, %HTTPoison.Response{status_code: 200, body: body}}
+      {:ok, 200, body}
     end
 
     def update_features(new_features) do
@@ -37,7 +37,9 @@ defmodule GrowthBook.IntegrationTest do
     {:ok, _} = DynamicMockHTTP.start_link(nil)
 
     # Replace HTTPoison with our mock
-    original_http = Application.get_env(:growthbook, :http_client, HTTPoison)
+    original_http =
+      Application.get_env(:growthbook, :http_client, GrowthBook.HTTPClient.HTTPoisonAdapter)
+
     Application.put_env(:growthbook, :http_client, DynamicMockHTTP)
 
     on_exit(fn ->

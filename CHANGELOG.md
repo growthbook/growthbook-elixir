@@ -1,5 +1,40 @@
 # Changelog
 
+## Unreleased
+
+### Breaking changes
+
+`:httpoison` is now an optional dependency. If you use the default HTTP client, add it to your deps:
+
+```elixir
+{:httpoison, "~> 3.0"}
+```
+
+Without it, nothing fails at compile time. Instead, `GrowthBook.init/1` returns an error starting with
+`"initialization failed: Unexpected error: function HTTPoison.get/1 is undefined (module HTTPoison is not available)"`,
+and stops the feature repository, so evaluating features with a context from `GrowthBook.build_context/1`
+exits with `:noproc`.
+
+A module configured with `config :growthbook, http_client: ...` must now implement the
+`GrowthBook.HTTPClient` behaviour: `get/1` returns `{:ok, status, body}` or `{:error, reason}`
+instead of `%HTTPoison.Response{}` or `%HTTPoison.Error{}` structs. This includes
+`http_client: HTTPoison`; remove that setting to use the default client. A client that still
+returns `{:ok, %HTTPoison.Response{}}` makes fetching fail with an
+`Unexpected error: no case clause matching` error, and `{:error, %HTTPoison.Error{}}` is reported as
+`HTTP request failed: %HTTPoison.Error{...}`.
+
+### Added
+
+- `GrowthBook.HTTPClient` behaviour. Configure another HTTP client with
+  `config :growthbook, http_client: MyApp.GrowthBookHTTPClient` (see "Custom HTTP Client" in the README).
+
+### Dependency range warning
+
+Requirements such as `~> 0.4` allow this release. Add `:httpoison` to your deps, or configure
+another client, before updating dependencies.
+
+To defer the upgrade, constrain the SDK to `~> 0.4.0`.
+
 ## 0.4.0 (2026-10-30)
 
 ### Breaking changes

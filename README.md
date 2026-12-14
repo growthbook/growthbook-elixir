@@ -47,10 +47,17 @@ Add `growthbook` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:growthbook, "~> 0.4.0"}
+    {:growthbook, "~> 0.4.0"},
+    # Required by the default HTTP client, see "Custom HTTP Client" below
+    {:httpoison, "~> 3.0"}
   ]
 end
 ```
+
+`:httpoison` is an optional dependency of `growthbook`: list it yourself to use the default
+HTTP client. If you upgrade from a version where it was pulled in automatically and don't list
+it, fetching features fails because `HTTPoison` is not available.
+Add `:httpoison` or configure another client (see [Custom HTTP Client](#custom-http-client)).
 
 ## Usage
 
@@ -226,6 +233,47 @@ Key improvements:
 - **Callbacks**: Get notified when features are updated
 - **Resilient**: Keeps existing features on API errors
 - **Configurable**: Control refresh intervals and strategies
+
+## Custom HTTP Client
+
+Features are fetched with HTTPoison by default (`GrowthBook.HTTPClient.HTTPoisonAdapter`). To use
+another HTTP library, implement the `GrowthBook.HTTPClient` behaviour:
+
+```elixir
+@callback get(url :: String.t()) ::
+            {:ok, status :: non_neg_integer(), body :: binary()} | {:error, reason :: term()}
+```
+
+`body` must be the raw, undecoded response body. Timeouts, retries, redirects and headers are up
+to your client. `get_features/0` waits 5 seconds for a request (see `GrowthBook.HTTPClient`). For
+example, with [Req](https://hex.pm/packages/req):
+
+```elixir
+defmodule MyApp.GrowthBookHTTPClient do
+  @behaviour GrowthBook.HTTPClient
+
+  @impl true
+  def get(url) do
+    case Req.get(url,
+           decode_body: false,
+           retry: false,
+           connect_options: [timeout: 2_000],
+           receive_timeout: 2_500
+         ) do
+      {:ok, %Req.Response{status: status, body: body}} -> {:ok, status, body}
+      {:error, exception} -> {:error, exception}
+    end
+  end
+end
+```
+
+Then configure it:
+
+```elixir
+config :growthbook, http_client: MyApp.GrowthBookHTTPClient
+```
+
+With a custom client, `:httpoison` is not needed in your dependencies.
 
 ## Reducing Payloads for Client SDKs
 
